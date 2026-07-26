@@ -1,166 +1,153 @@
 # AURUM Trading Dashboard
 
-Real-time dashboard that collects HTTP telemetry from MT5 latency-arb EAs
-(V4.1, V4.2, and future versions) and shows per-version performance
-side-by-side for A/B testing.
+Telemetry dashboard for **AURUM LatencyArb V4.4b** — a cross-broker latency
+arbitrage EA on XAUUSD. It ingests events from every deployment, stores them in
+Supabase, and answers the core question: **how much A→B lag makes the executor
+win most often**, plus execution quality and market-context breakdowns.
+
+## Topology
+
+A **deployment** (pair) is two MT5 accounts on one VPS, bound by a shared
+`deployment_id` token set in the EA input:
 
 ```
-                                                  ┌──────────────────────────┐
-  ┌───────────────┐   POST /api/events           │  Next.js 14 (Vercel)     │
-  │  MT5 EA V4.1  │   Bearer <INGEST_API_KEY>     │                          │
-  │  MT5 EA V4.2  │ ────────────────────────────▶ │  /api/events  (write)    │
-  │  MT5 EA V…    │   signal/trade/heartbeat      │  /api/status  (read)     │
-  └───────────────┘                               │        │        ▲        │
-                                                  └────────┼────────┼────────┘
-                                                           │ write  │ read
-                                                           ▼        │
-                                                  ┌──────────────────────────┐
-                                                  │  Supabase (Postgres)     │
-                                                  │  ea_events · trades      │
-                                                  └──────────────────────────┘
-                                                           ▲
-                                                           │ poll /api/status every 3s
-                                                  ┌──────────────────────────┐
-                                                  │  Dashboard (browser)     │
-                                                  └──────────────────────────┘
+1 deployment (pair) = 2 MT5 accounts on the same VPS
+  ├── A  watcher  (e.g. Tickmill)   → writes heartbeats, does not trade
+  └── B  executor (e.g. GOC Prime)  → reads A, opens/closes orders
+
+Many pairs run in parallel on different VPS hosts / ports.
 ```
+
+One **cycle** of V4.4b = two legs (single leg → delayed hedge → close winner),
+**not** one ticket. `cycles` is the main table; each row is one closed cycle,
+sent by B only.
+
+```
+  ┌──────────────┐  POST /api/events  (Bearer INGEST_API_KEY)
+  │ EA — A (×n)  │  heartbeat / cycle / raw          ┌───────────────────────┐
+  │ EA — B       │ ────────────────────────────────▶ │ Next.js 14 (Vercel)   │
+  └──────────────┘                                   │  /api/events  (write) │
+                                                     │  /api/status  (read)  │
+                                                     │  dashboard (server    │
+                                                     │   components, service │
+                                                     │   role only)          │
+                                                     └───────────┬───────────┘
+                                                                 │ service role
+                                                                 ▼
+                                                     ┌───────────────────────┐
+                                                     │ Supabase (Postgres)   │
+                                                     │ deployments · cycles  │
+                                                     │ ea_events   (RLS on,  │
+                                                     │  no policies)         │
+                                                     └───────────────────────┘
+```
+
+## Security model
+
+- The repo is public and the anon key would ship in a client bundle, so **RLS
+  is enabled on every table with no policies** — the anon key can read nothing.
+- Every dashboard query runs in a **server component / route handler using the
+  service-role key**. There is no client-side Supabase client.
+- The dashboard itself is behind a **password gate** (`DASHBOARD_PASSWORD`,
+  httpOnly cookie, 30 days). `/api/events` is exempt — the EA authenticates with
+  its own `Authorization: Bearer <INGEST_API_KEY>`.
 
 ## Stack
 
-Next.js 14 (App Router) · TypeScript · Supabase · Recharts · Vercel
+Next.js 14 (App Router) · TypeScript (strict) · Supabase · Recharts · Vercel
+
+## Environment
+
+Four variables (see [`.env.example`](.env.example)):
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | service_role key — server-only, full access |
+| `INGEST_API_KEY` | Bearer secret the EA sends to `/api/events` |
+| `DASHBOARD_PASSWORD` | password for the dashboard gate |
+
+## Pages
+
+| Route | What it shows |
+| --- | --- |
+| `/` | Per-pair status cards (A/B heartbeat health, today's cycles / win rate / net pts) + all-time summary |
+| `/lag` | ⭐ Win rate by `ab_lag_ms` bucket (25 ms) with avg-net overlay; low-sample buckets (n < 10) faded |
+| `/cycles` | Raw cycle table with filters + pagination; click a row to expand the record and its raw events |
+| `/quality` | Slippage histograms, locked-profit-vs-trigger scatter (with +10 target line), exit-reason pie |
+| `/context` | Win rate by session, B spread, B ATR, and A delta |
+
+A **deployment selector** in the top nav filters every page via `?d=<id>`
+(default = all).
 
 ## Setup
 
 ### 1. Supabase
 
-1. Create a new project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor** → paste the contents of [`supabase/schema.sql`](supabase/schema.sql) → **Run**.
-3. Go to **Project Settings → API** and copy:
-   - **Project URL** → `SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_URL`
-   - **anon public** key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - **service_role** key → `SUPABASE_SERVICE_KEY` (server-only, keep secret)
+1. Create a project at [supabase.com](https://supabase.com).
+2. **SQL Editor** → paste [`supabase/schema.sql`](supabase/schema.sql) → **Run**.
+   It drops and recreates everything, so it is safe to re-run.
+3. **Project Settings → API** → copy the **Project URL** and the **service_role**
+   key.
 
 ### 2. Deploy to Vercel
 
-1. Import this repo in Vercel.
-2. Set environment variables:
+Import the repo and set the four environment variables above. Deploy.
 
-   | Variable | Value |
-   | --- | --- |
-   | `SUPABASE_URL` | your Supabase project URL |
-   | `SUPABASE_SERVICE_KEY` | service_role key |
-   | `NEXT_PUBLIC_SUPABASE_URL` | your Supabase project URL |
-   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon key |
-   | `INGEST_API_KEY` | a long random secret (e.g. `aurum-2026-...`) |
+### 3. Point the EA at it
 
-3. Deploy.
+In the EA telemetry inputs:
 
-### 3. Configure the EA
-
-In your MT5 EA telemetry inputs:
-
-- `TelemetryURL` = `https://your-app.vercel.app/api/events`
+- `TelemetryURL` = `https://<your-app>.vercel.app/api/events`
 - `TelemetryApiKey` = the same value as `INGEST_API_KEY`
-- `TelemetryEnabled` = `true`
+- `deployment_id` = the pair token (same on A and B)
 
-Then add the domain to the WebRequest allowlist:
-**MT5 → Tools → Options → Expert Advisors → Allow WebRequest for listed URL**
-and add `https://your-app.vercel.app`.
+Then allow the domain in **MT5 → Tools → Options → Expert Advisors → Allow
+WebRequest for listed URL**.
 
-### 4. Test
+The event JSON the EA must send is specified in
+[`docs/EVENT_CONTRACT.md`](docs/EVENT_CONTRACT.md).
+
+## Testing ingest
 
 ```bash
-# Wrong token → 401
-curl -i -X POST https://your-app.vercel.app/api/events \
-  -H "Authorization: Bearer wrong" \
-  -H "Content-Type: application/json" \
-  -d '{"ea_version":"V4.1","role":"master","broker":"IC","symbol":"XAUUSD","event_type":"heartbeat"}'
+KEY=your-ingest-api-key
+URL=https://<your-app>.vercel.app/api/events
 
-# Correct token → open a trade
-curl -X POST https://your-app.vercel.app/api/events \
-  -H "Authorization: Bearer $INGEST_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"ea_version":"V4.1","role":"master","broker":"IC","symbol":"XAUUSD","event_type":"trade_open","payload":{"ticket":123,"action":"BUY","lots":0.01,"entry_price":2400.5,"sl_price":2399.0,"tp_price":2402.0,"entry_delta":1.4}}'
+# heartbeat from A (registers/updates the deployment)
+curl -s -X POST "$URL" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{
+  "deployment_id":"ld4-01","ea_version":"4.4b","role":"A1","broker":"Tickmill Ltd",
+  "login":55921405,"symbol":"XAUUSD","vps_host":"192.248.162.147","vps_port":12308,
+  "event_type":"heartbeat","payload":{"ticks":18422,"spread_pts":21.0}
+}'
 
-# Close it
-curl -X POST https://your-app.vercel.app/api/events \
-  -H "Authorization: Bearer $INGEST_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"ea_version":"V4.1","role":"master","broker":"IC","symbol":"XAUUSD","event_type":"trade_close","payload":{"ticket":123,"close_reason":"TP_HIT","pnl_pts":15,"duration_ms":42000}}'
-
-# Read aggregated state
-curl https://your-app.vercel.app/api/status
+# cycle from B
+curl -s -X POST "$URL" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{
+  "deployment_id":"ld4-01","ea_version":"4.4b","role":"B","broker":"GOC Prime Limited",
+  "symbol":"XAUUSD.c","event_type":"cycle","payload":{
+    "cycle_uid":"ld4-01-1737891234567","direction":"BUY","opened_at":"2026-07-27T09:14:32.000Z",
+    "ab_lag_ms":178,"net_pts":88.0,"is_win":true,"exit_reason":"A_PEAK",
+    "final_state":"WINNER_CLOSED","session":"LONDON","locked_profit_pts":11.0
+  }
+}'
+# → {"ok":true,"ingested":1,"failed":0}
 ```
 
-## API Reference
-
-### `POST /api/events`
-
-Requires `Authorization: Bearer <INGEST_API_KEY>`. Accepts a single event or a
-batch (`{ "events": [ ... ] }`).
-
-**Event envelope**
-
-```jsonc
-{
-  "ea_version": "V4.1",     // required
-  "role": "master",         // required
-  "broker": "IC",           // required
-  "symbol": "XAUUSD",       // required
-  "event_type": "trade_open", // required
-  "payload": { }            // optional, event-specific
-}
-```
-
-**Event types**: `signal_fired`, `signal_skipped`, `trade_open`, `tp_armed`,
-`trade_close`, `heartbeat`.
-
-All events are stored raw in `ea_events`. The trade lifecycle events also
-update the `trades` table, keyed by `payload.ticket`:
-
-| Event | Payload fields used |
-| --- | --- |
-| `trade_open` | `ticket`, `action`, `lots`, `entry_price`, `sl_price`, `tp_price`, `entry_delta`, `entry_adx`, `entry_vol_ratio`, `open_ts?` |
-| `tp_armed` | `ticket`, `tp_price?` → sets `tp_armed = true` |
-| `trade_close` | `ticket`, `close_reason` (`TP_HIT` / `SL_HIT` / `TIMEOUT`), `pnl_pts`, `duration_ms`, `close_ts?` |
-
-Response: `{ "ok": true, "ingested": N }`.
-
-### `GET /api/status`
-
-No auth (read-only). Returns:
-
-- `recent` — last 50 closed trades
-- `open_positions` — trades where `close_ts IS NULL`
-- `per_version` — per-`ea_version` aggregate over the last 24h: `trades`,
-  `wins`, `tp`, `sl`, `timeout`, `win_rate`, `avg_pnl`, `total_pnl`,
-  `avg_duration_ms`
-- `cumulative` — per-version cumulative P&L timeline (last hour)
-- `updated_at` — ISO timestamp
-
-**Win rate** = `TP_HIT / total`. **Losses** = `SL_HIT + TIMEOUT`.
+Re-POSTing the same `cycle_uid` updates the row instead of duplicating it.
 
 ## Local development
 
 ```bash
 npm install
-cp .env.example .env.local   # fill in your Supabase + INGEST_API_KEY values
-npm run dev                  # http://localhost:3000
+cp .env.example .env.local   # fill in the four values
+npm run dev                  # http://localhost:3000  → redirects to /login
 ```
 
-The dashboard polls `/api/status` every 3 seconds. With no data yet it shows:
-*"No trade data yet. Enable telemetry in your EA and start trading."*
+## Data model
 
-## Troubleshooting
+See [`supabase/schema.sql`](supabase/schema.sql). Three tables:
 
-- **401 from `/api/events`** — the `Authorization: Bearer` token does not match
-  `INGEST_API_KEY`. Confirm the env var is set in Vercel and matches the EA.
-- **EA gets error 4060 / WebRequest fails** — the domain is not in the MT5
-  WebRequest allowlist. Add `https://your-app.vercel.app` under
-  Tools → Options → Expert Advisors.
-- **Trade rows not appearing** — check that the `trade_open` payload includes a
-  numeric `ticket`; trades are keyed by ticket and skipped without it.
-- **Dashboard empty but events arrive** — `per_version` aggregates only
-  *closed* trades in the last 24h; open trades appear under Open positions.
-- **500 from either route** — verify `SUPABASE_URL` / `SUPABASE_SERVICE_KEY`
-  are set and the schema from `supabase/schema.sql` has been applied.
+- **`deployments`** — one row per pair, auto-upserted from heartbeats
+  (`pair_label` / `notes` are for hand-editing).
+- **`cycles`** — one row per closed cycle, unique on `(deployment_id, cycle_uid)`.
+- **`ea_events`** — raw log of every event.
