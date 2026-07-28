@@ -16,7 +16,13 @@ const LINKS = [
   { href: '/stats', label: 'Stats' },
 ];
 
-export default function Nav({ deployments }: { deployments: NavDeployment[] }) {
+export default function Nav({
+  deployments,
+  username,
+}: {
+  deployments: NavDeployment[];
+  username: string;
+}) {
   const pathname = usePathname();
   const search = useSearchParams();
   const router = useRouter();
@@ -114,6 +120,40 @@ export default function Nav({ deployments }: { deployments: NavDeployment[] }) {
               </option>
             ))}
           </select>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {username && (
+            <Link
+              href="/account"
+              title="Account & password"
+              style={{
+                fontSize: 13,
+                color: pathname.startsWith('/account') ? COLORS.text : COLORS.muted,
+                textDecoration: 'none',
+                fontWeight: pathname.startsWith('/account') ? 600 : 400,
+              }}
+            >
+              {username}
+            </Link>
+          )}
+          {/* POST (not a link) so a prefetch or <img> can't trigger logout. */}
+          <form method="post" action="/api/auth/logout" style={{ margin: 0 }}>
+            <button
+              type="submit"
+              style={{
+                padding: '6px 12px',
+                fontSize: 13,
+                borderRadius: 6,
+                border: `1px solid ${COLORS.border}`,
+                background: 'transparent',
+                color: COLORS.muted,
+                cursor: 'pointer',
+              }}
+            >
+              Log out
+            </button>
+          </form>
         </div>
       </div>
     </header>

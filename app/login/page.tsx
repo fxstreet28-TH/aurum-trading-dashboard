@@ -1,13 +1,26 @@
-import { COLORS, card } from '@/lib/ui';
+import LoginForm from '@/components/auth/LoginForm';
 
 export const metadata = { title: 'Sign in · AURUM' };
+export const dynamic = 'force-dynamic';
+
+const NOTICES: Record<string, string> = {
+  changed: 'Password changed — please sign in again.',
+};
+
+function safeNext(raw: string | string[] | undefined): string {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  if (!v || !v.startsWith('/') || v.startsWith('//') || v.startsWith('/\\')) return '/';
+  return v;
+}
 
 export default function LoginPage({
   searchParams,
 }: {
-  searchParams: { error?: string };
+  searchParams: { next?: string; notice?: string };
 }) {
-  const hasError = searchParams?.error === '1';
+  const next = safeNext(searchParams?.next);
+  const notice = searchParams?.notice ? NOTICES[searchParams.notice] : undefined;
+
   return (
     <main
       style={{
@@ -18,69 +31,7 @@ export default function LoginPage({
         padding: 24,
       }}
     >
-      <form
-        method="post"
-        action="/api/login"
-        style={{ ...card, padding: 28, width: '100%', maxWidth: 340 }}
-      >
-        <h1 style={{ fontSize: 18, fontWeight: 600, margin: '0 0 4px' }}>
-          AURUM Dashboard
-        </h1>
-        <p style={{ color: COLORS.muted, fontSize: 13, margin: '0 0 20px' }}>
-          Enter the dashboard password to continue.
-        </p>
-
-        <label
-          style={{
-            display: 'block',
-            fontSize: 12,
-            color: COLORS.muted,
-            marginBottom: 6,
-          }}
-        >
-          Password
-        </label>
-        <input
-          type="password"
-          name="password"
-          autoFocus
-          autoComplete="current-password"
-          style={{
-            width: '100%',
-            padding: '10px 12px',
-            fontSize: 14,
-            background: COLORS.bg,
-            border: `1px solid ${COLORS.border}`,
-            borderRadius: 6,
-            color: COLORS.text,
-            outline: 'none',
-          }}
-        />
-
-        {hasError && (
-          <div style={{ color: COLORS.neg, fontSize: 13, marginTop: 10 }}>
-            Incorrect password.
-          </div>
-        )}
-
-        <button
-          type="submit"
-          style={{
-            marginTop: 18,
-            width: '100%',
-            padding: '10px 12px',
-            fontSize: 14,
-            fontWeight: 600,
-            background: COLORS.accent,
-            color: '#0a0a0a',
-            border: 'none',
-            borderRadius: 6,
-            cursor: 'pointer',
-          }}
-        >
-          Enter
-        </button>
-      </form>
+      <LoginForm next={next} notice={notice} />
     </main>
   );
 }
