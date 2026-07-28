@@ -14,6 +14,7 @@ const LINKS = [
   { href: '/quality', label: 'Quality' },
   { href: '/context', label: 'Context' },
   { href: '/stats', label: 'Stats' },
+  { href: '/daily', label: 'Daily' },
 ];
 
 export default function Nav({

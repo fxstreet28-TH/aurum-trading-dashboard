@@ -13,6 +13,7 @@ import { COLORS } from '@/lib/ui';
 import { fetchCycles, getDeployments, resolveDeployment } from '@/lib/queries';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 const LOCK_TARGET = 10; // the claimed "+10 pts guaranteed" line
 
@@ -24,7 +25,7 @@ export default async function QualityPage({ searchParams }: { searchParams: { d?
   if (cycles.length === 0) {
     return (
       <>
-        <PageTitle title="Execution quality" subtitle="Slippage, locked-profit vs target, and exit reasons." />
+        <PageTitle title="Execution quality" subtitle="Slippage, locked-profit vs target, and exit reasons." autoRefresh />
         <Empty message="No cycles yet for this selection." />
       </>
     );
@@ -56,7 +57,7 @@ export default async function QualityPage({ searchParams }: { searchParams: { d?
 
   return (
     <>
-      <PageTitle title="Execution quality" subtitle="Slippage, locked-profit vs the +10 pts claim, and exit reasons." />
+      <PageTitle title="Execution quality" subtitle="Slippage, locked-profit vs the +10 pts claim, and exit reasons." autoRefresh />
 
       <Section>
         <StatGrid>

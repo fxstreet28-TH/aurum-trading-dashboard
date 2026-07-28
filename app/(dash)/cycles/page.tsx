@@ -6,6 +6,7 @@ import { fetchCyclesPage, getDeployments, resolveDeployment } from '@/lib/querie
 import type { CycleFilter } from '@/lib/queries';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 const PAGE_SIZE = 100;
 const DIRECTIONS = ['BUY', 'SELL'];
@@ -66,7 +67,7 @@ export default async function CyclesPage({ searchParams }: { searchParams: SP })
 
   return (
     <>
-      <PageTitle title="Cycles" subtitle="Raw cycle records. Click a row to expand the full record and matching raw events." />
+      <PageTitle title="Cycles" subtitle="Raw cycle records. Click a row to expand the full record and matching raw events." autoRefresh />
 
       <Section>
         <form method="get" style={{ ...card, padding: 14, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>

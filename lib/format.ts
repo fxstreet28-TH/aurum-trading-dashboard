@@ -73,6 +73,20 @@ export function fmtUtcTime(iso: string | null | undefined): string {
   return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
 }
 
+// Compact age of a last_seen timestamp: "12s", "3m", "2h", "5d", or "never".
+export function fmtAge(lastSeen: string | null | undefined, nowMs: number): string {
+  if (!lastSeen) return 'never';
+  const t = new Date(lastSeen).getTime();
+  if (Number.isNaN(t)) return '—';
+  const s = Math.max(0, Math.round((nowMs - t) / 1000));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h`;
+  return `${Math.floor(h / 24)}d`;
+}
+
 // Health classification from a last_seen timestamp, evaluated against `nowMs`.
 // green < 60s, yellow < 5min, red beyond, none if never seen.
 export function healthFromLastSeen(

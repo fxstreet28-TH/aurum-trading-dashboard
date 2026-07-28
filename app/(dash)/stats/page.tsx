@@ -21,6 +21,7 @@ import {
   rangeLabel,
   resolveRange,
 } from '@/lib/stats';
+import EditablePairName from '@/components/EditablePairName';
 import StatsControls from '@/components/stats/StatsControls';
 import ExportButton from '@/components/stats/ExportButton';
 import BreakdownTabs, { type BreakdownTable } from '@/components/stats/BreakdownTabs';
@@ -28,6 +29,7 @@ import CostDecomposition from '@/components/stats/CostDecomposition';
 import { EquityChart, DistHistogram } from '@/components/charts/StatsCharts';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 // --- headline strip (Tasks 2 & 3) -------------------------------------------
 
@@ -146,12 +148,16 @@ export default async function StatsPage({
   const scope = deploymentId
     ? navDeployments.find((d) => d.deployment_id === deploymentId)?.label ?? deploymentId
     : 'All deployments';
+  const selectedDep = deploymentId
+    ? deployments.find((d) => d.deployment_id === deploymentId) ?? null
+    : null;
 
   return (
     <>
       <PageTitle
         title="Statistics"
         subtitle={`Execution-cost and win-rate breakdowns. ${scope} · ${rangeLabel(range)}.`}
+        autoRefresh
       />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
@@ -164,6 +170,18 @@ export default async function StatsPage({
           <ExportButton href={exportHref} />
         </div>
       </div>
+
+      {selectedDep && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+          <span style={{ fontSize: 12, color: COLORS.muted }}>Pair</span>
+          <EditablePairName
+            deploymentId={selectedDep.deployment_id}
+            initialLabel={selectedDep.pair_label}
+            fallback={selectedDep.deployment_id}
+            fontSize={16}
+          />
+        </div>
+      )}
 
       {/* Headline strip — always rendered; cards guard nulls to "—". */}
       <Section>

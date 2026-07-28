@@ -1,11 +1,14 @@
 import { Empty, PageTitle, Section, StatGrid, StatTile } from '@/components/ui';
 import { summarize, winRate, mean } from '@/lib/analytics';
-import { fmtPct, fmtSignedPts, healthFromLastSeen } from '@/lib/format';
+import { fmtAge, fmtPct, fmtSignedPts, healthFromLastSeen } from '@/lib/format';
 import { COLORS, card, healthColor, numStyle } from '@/lib/ui';
 import { fetchCycles, getDeployments, resolveDeployment } from '@/lib/queries';
 import type { Cycle, Deployment, Health } from '@/lib/types';
+import EditablePairName from '@/components/EditablePairName';
+import HealthStrip from '@/components/HealthStrip';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 function startOfUtcDay(nowMs: number): string {
   const d = new Date(nowMs);
@@ -50,6 +53,12 @@ function SideRow({
       <span style={{ color: COLORS.text }}>{broker ?? '—'}</span>
       <span style={{ color: COLORS.faint, ...numStyle }}>{login ?? '—'}</span>
       <span style={{ color: COLORS.muted, marginLeft: 'auto' }}>{symbol ?? '—'}</span>
+      <span
+        style={{ color: COLORS.faint, ...numStyle, width: 44, textAlign: 'right' }}
+        title={lastSeen ? `last seen ${lastSeen}` : 'never seen'}
+      >
+        {fmtAge(lastSeen, nowMs)}
+      </span>
     </div>
   );
 }
@@ -70,7 +79,11 @@ function DeploymentCard({
   return (
     <div style={{ ...card, padding: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-        <div style={{ fontSize: 14, fontWeight: 600 }}>{d.pair_label ?? d.deployment_id}</div>
+        <EditablePairName
+          deploymentId={d.deployment_id}
+          initialLabel={d.pair_label}
+          fallback={d.deployment_id}
+        />
         <div style={{ fontSize: 11, color: COLORS.muted, ...numStyle }}>{d.ea_version ?? '—'}</div>
       </div>
       <div style={{ fontSize: 11.5, color: COLORS.faint, ...numStyle, marginBottom: 10 }}>
@@ -145,7 +158,10 @@ export default async function OverviewPage({
       <PageTitle
         title="Overview"
         subtitle="Per-pair health and today's activity. Green dot = heartbeat &lt; 60s, yellow &lt; 5m, red beyond."
+        autoRefresh
       />
+
+      <HealthStrip deployments={deployments} nowMs={nowMs} />
 
       {deployments.length === 0 ? (
         <Empty message="No deployments yet. They register automatically on the first heartbeat from an EA." />
