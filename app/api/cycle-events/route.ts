@@ -5,8 +5,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 // Raw ea_events for one cycle. Behind the dashboard auth gate (the middleware
-// requires the aurum_auth cookie for every /api path except /api/events and
-// /api/login), so no separate auth here — the cookie is sent automatically.
+// requires a valid aurum_session cookie for every /api path except /api/events
+// and /api/auth/*), so no separate auth here — the cookie is sent automatically.
 export async function GET(req: NextRequest) {
   const d = req.nextUrl.searchParams.get('d');
   const uid = req.nextUrl.searchParams.get('uid');

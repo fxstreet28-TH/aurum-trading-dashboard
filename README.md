@@ -48,8 +48,10 @@ sent by B only.
   is enabled on every table with no policies** — the anon key can read nothing.
 - Every dashboard query runs in a **server component / route handler using the
   service-role key**. There is no client-side Supabase client.
-- The dashboard itself is behind a **password gate** (`DASHBOARD_PASSWORD`,
-  httpOnly cookie, 30 days). `/api/events` is exempt — the EA authenticates with
+- The dashboard itself is behind a **login gate**: usernames and PBKDF2 password
+  hashes live in the `dashboard_users` table, and the session is a signed
+  (`SESSION_SECRET`) httpOnly cookie valid 7 days. Users can log out and change
+  their own password in-app. `/api/events` is exempt — the EA authenticates with
   its own `Authorization: Bearer <INGEST_API_KEY>`.
 
 ## Stack
@@ -63,9 +65,9 @@ Four variables (see [`.env.example`](.env.example)):
 | Variable | Purpose |
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | service_role key — server-only, full access |
+| `SUPABASE_SERVICE_ROLE_KEY` | service_role key — server-only, full access (also used for the auth table) |
 | `INGEST_API_KEY` | Bearer secret the EA sends to `/api/events` |
-| `DASHBOARD_PASSWORD` | password for the dashboard gate |
+| `SESSION_SECRET` | 32 random bytes (base64) signing the session cookie — rotating it logs everyone out |
 
 ## Pages
 
