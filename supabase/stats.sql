@@ -225,3 +225,53 @@ as $$
   group by c.deployment_id, d.pair_label
   order by count(*) desc;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Daily rollup for /daily (migration `stats_daily_rollup`). One row per
+-- (local day, deployment). The day boundary is computed in the caller's
+-- timezone (p_tz, e.g. 'Asia/Bangkok' or 'UTC') so "a day" is explicit.
+--   p_dep  : deployment_id, or null for all pairs
+--   p_tz   : IANA timezone name used to bucket opened_at into local days
+--   p_from : inclusive lower bound on the LOCAL day, or null
+--   p_to   : inclusive upper bound on the LOCAL day, or null
+-- ---------------------------------------------------------------------------
+create or replace function stats_daily(
+  p_dep text, p_tz text, p_from date, p_to date
+) returns table (
+  day date,
+  deployment_id text,
+  pair_label text,
+  cycles bigint,
+  decided bigint,
+  wins bigint,
+  net_sum numeric,
+  avg_net numeric,
+  avg_fill numeric,
+  avg_slippage numeric,
+  avg_spread numeric,
+  avg_gap numeric
+)
+language sql stable
+set search_path = public
+as $$
+  select
+    (c.opened_at at time zone p_tz)::date as day,
+    c.deployment_id,
+    d.pair_label,
+    count(*)::bigint,
+    count(*) filter (where c.is_win is not null)::bigint,
+    count(*) filter (where c.is_win)::bigint,
+    coalesce(sum(c.net_pts), 0),
+    avg(c.net_pts),
+    avg(c.signal_to_fill_ms),
+    avg(c.leg1_slippage_pts),
+    avg(c.b_spread_pts_at_signal),
+    avg(abs(c.a_delta_pts))
+  from cycles c
+  join deployments d on d.deployment_id = c.deployment_id
+  where (p_dep is null or c.deployment_id = p_dep)
+    and (p_from is null or (c.opened_at at time zone p_tz)::date >= p_from)
+    and (p_to   is null or (c.opened_at at time zone p_tz)::date <= p_to)
+  group by 1, 2, 3
+  order by 1 desc, d.pair_label;
+$$;

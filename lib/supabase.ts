@@ -18,7 +18,17 @@ function getClient(): SupabaseClient {
       'Supabase env missing: set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY'
     );
   }
-  client = createClient(url, key, { auth: { persistSession: false } });
+  // supabase-js issues its queries through the global `fetch`, which Next.js
+  // patches and caches in the Data Cache by default. That is what froze the
+  // dashboard on stale numbers even though every page is `force-dynamic`. Force
+  // every DB read to bypass the cache so pages always reflect the live table.
+  client = createClient(url, key, {
+    auth: { persistSession: false },
+    global: {
+      fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+        fetch(input, { ...init, cache: 'no-store' }),
+    },
+  });
   return client;
 }
 

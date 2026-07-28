@@ -5,6 +5,7 @@ import { getDeployments } from '@/lib/queries';
 import { SESSION_COOKIE, verifySession } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export default async function DashLayout({
   children,

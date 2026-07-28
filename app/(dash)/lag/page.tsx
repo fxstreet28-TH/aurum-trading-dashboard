@@ -17,6 +17,7 @@ import { COLORS } from '@/lib/ui';
 import { fetchCycles, getDeployments, resolveDeployment } from '@/lib/queries';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 const BUCKET_WIDTH = 25;
 const BUCKET_CAP = 500;
@@ -55,6 +56,7 @@ export default async function LagPage({
       <PageTitle
         title="Lag vs Win-rate"
         subtitle="How many ms of A→B lag makes B win most often. Buckets of 25 ms; faded bars have too few samples (n < 10) to trust."
+        autoRefresh
       />
 
       {withLag.length === 0 ? (

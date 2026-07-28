@@ -1,16 +1,26 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { COLORS, card, numStyle } from '@/lib/ui';
+import AutoRefresh from '@/components/AutoRefresh';
 
 export function PageTitle({
   title,
   subtitle,
+  autoRefresh,
 }: {
   title: string;
   subtitle?: string;
+  autoRefresh?: boolean;
 }) {
   return (
     <div style={{ marginBottom: 20 }}>
-      <h1 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>{title}</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
+        <h1 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>{title}</h1>
+        {autoRefresh && (
+          <div style={{ flexShrink: 0, paddingTop: 4 }}>
+            <AutoRefresh />
+          </div>
+        )}
+      </div>
       {subtitle && (
         <p style={{ color: COLORS.muted, fontSize: 13, margin: '4px 0 0' }}>{subtitle}</p>
       )}

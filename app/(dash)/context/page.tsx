@@ -5,6 +5,7 @@ import { COLORS } from '@/lib/ui';
 import { fetchCycles, getDeployments, resolveDeployment } from '@/lib/queries';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 function fromGroups(groups: Group[]): WinRatePoint[] {
   return groups.map((g) => ({
@@ -36,7 +37,7 @@ export default async function ContextPage({ searchParams }: { searchParams: { d?
   if (cycles.length === 0) {
     return (
       <>
-        <PageTitle title="Context" subtitle="Why some conditions win more often." />
+        <PageTitle title="Context" subtitle="Why some conditions win more often." autoRefresh />
         <Empty message="No cycles yet for this selection." />
       </>
     );
@@ -52,6 +53,7 @@ export default async function ContextPage({ searchParams }: { searchParams: { d?
       <PageTitle
         title="Context"
         subtitle="Win rate broken down by session and signal conditions. Faded bars have too few samples (n < 10)."
+        autoRefresh
       />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 16 }}>
