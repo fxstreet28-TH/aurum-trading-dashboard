@@ -13,6 +13,7 @@ const LINKS = [
   { href: '/cycles', label: 'Cycles' },
   { href: '/quality', label: 'Quality' },
   { href: '/context', label: 'Context' },
+  { href: '/stats', label: 'Stats' },
 ];
 
 export default function Nav({ deployments }: { deployments: NavDeployment[] }) {
